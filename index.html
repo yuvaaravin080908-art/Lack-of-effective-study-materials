@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Notes Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--ink:#14302a;--soft:#4c655f;--line:#c6d6d0;--go:#0f7a5f;--on:#fff;--mark:#fff1a8;--bad:#b3362d;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1f1b;--card:#182e28;--ink:#e8f3ef;--soft:#a9c2bb;--line:#35554c;--go:#57d3ae;--on:#08231b;--mark:#5a4e0c;--bad:#ff9b91;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Literata,Georgia,serif}
+main{max-width:740px;margin:auto;padding:32px 18px 60px}
+h1{font-size:clamp(2rem,7vw,3.2rem);line-height:1.1;margin:0 0 8px}
+h2{margin:0 0 10px}
+p{color:var(--soft)}
+form{display:flex;gap:10px;flex-wrap:wrap}
+input[type=text]{flex:1;min-width:220px}
+input[type=text],button{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:8px;padding:10px 16px}
+button{cursor:pointer}
+.main{background:var(--go);border-color:var(--go);color:var(--on);font-weight:700}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 24px}
+.sheet,fieldset{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;margin:0 0 18px}
+li{margin-bottom:8px}
+mark{background:var(--mark);color:inherit}
+legend{font-weight:700;float:left;width:100%;margin-bottom:6px}
+label{display:block;clear:both;padding:5px 0;cursor:pointer}
+.right{color:var(--go);font-weight:700}
+.wrong{color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+<h1>AI Notes Generator</h1>
+<p>Type a topic to get short revision notes and practice questions.</p>
+<form id="form">
+<input type="text" id="topic" aria-label="Topic" placeholder="Example: Photosynthesis">
+<button class="main">Get notes</button>
+</form>
+<div class="chips" id="chips"></div>
+<div id="out" aria-live="polite"></div>
+<p><small>Demo version: notes are pre-written for three topics. Always check them against your textbook.</small></p>
+</main>
+<script>
+// Each question: [question, options, index of the correct option]
+const data={
+"Photosynthesis":{notes:["Plants use <mark>light energy</mark> to make food from carbon dioxide and water.","It happens in the <mark>chloroplasts</mark>, which contain chlorophyll.","Equation: 6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂.","The light reactions release oxygen. The Calvin cycle builds sugar."],
+quiz:[["Where does photosynthesis take place?",["Mitochondria","Chloroplast","Nucleus"],1],["Which gas is released?",["Oxygen","Nitrogen","Carbon dioxide"],0],["Which pigment absorbs light?",["Haemoglobin","Melanin","Chlorophyll"],2]]},
+"Newton's laws":{notes:["First law: an object stays at rest or in uniform motion unless a <mark>net force</mark> acts on it.","Second law: <mark>F = ma</mark> when mass is constant.","Third law: forces come in equal and opposite pairs, acting on different objects."],
+quiz:[["What force gives a 2 kg mass an acceleration of 3 m/s²?",["1.5 N","5 N","6 N"],2],["Which law explains inertia?",["First","Second","Third"],0],["A rocket pushing gas backwards shows which law?",["First","Third","Second"],1]]},
+"Python basics":{notes:["A <mark>variable</mark> is created when you assign a value: x = 5.","A <mark>list</mark> is ordered and changeable: [1, 2, 3].","Indentation marks blocks of code.","Define a function with <mark>def</mark>."],
+quiz:[["Which keyword defines a function?",["func","def","function"],1],["What is the first index of a list?",["0","1","-0.5"],0],["What does len([4,5,6]) return?",["2","6","3"],2]]}
+};
+const $=id=>document.getElementById(id);
+const clean=s=>s.toLowerCase().replace(/[^a-z]/g,"");
+let current;
+
+function show(text){
+  const q=clean(text);
+  current=q.length>2?Object.keys(data).find(k=>clean(k).includes(q)):undefined;
+  if(!current){
+    $("out").innerHTML='<div class="sheet">No notes for that topic yet. Try one of the three topics listed.</div>';
+    return;
+  }
+  const t=data[current];
+  $("out").innerHTML=`<div class="sheet"><h2>${current}</h2><ul>${t.notes.map(n=>`<li>${n}</li>`).join("")}</ul></div><h2>Practice questions</h2><form id="quiz">${t.quiz.map((item,i)=>`<fieldset><legend>${i+1}. ${item[0]}</legend>${item[1].map((o,j)=>`<label><input type="radio" name="q${i}" value="${j}" required> ${o}</label>`).join("")}</fieldset>`).join("")}<button class="main">Check answers</button></form><p id="score" role="status"></p>`;
+  $("quiz").onsubmit=e=>{
+    e.preventDefault();
+    let score=0;
+    t.quiz.forEach((item,i)=>{
+      const picks=[...document.getElementsByName("q"+i)];
+      picks.forEach((r,j)=>r.parentElement.className=j===item[2]?"right":r.checked?"wrong":"");
+      if(picks[item[2]].checked)score++;
+    });
+    $("score").textContent=`You scored ${score} out of ${t.quiz.length}. Correct answers are shown in green.`;
+  };
+}
+
+$("form").onsubmit=e=>{e.preventDefault();show($("topic").value);};
+Object.keys(data).forEach(name=>{
+  const b=document.createElement("button");
+  b.textContent=name;
+  b.onclick=()=>{$("topic").value=name;show(name);};
+  $("chips").append(b);
+});
+</script>
+</body>
+</html>
